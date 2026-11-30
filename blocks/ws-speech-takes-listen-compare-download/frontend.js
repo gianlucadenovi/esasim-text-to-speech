@@ -1,5 +1,5 @@
 // ── EsaSim block ──────────────────────────────────────────────────────
-// Speech takes · listen, compare, download (ws-speech-takes-listen-compare-download) · version 1 · view, JavaScript: function render(ctx)
+// Speech takes · listen, compare, download (ws-speech-takes-listen-compare-download) · version 2 · view, JavaScript: function render(ctx)
 // One row per spoken take with its versions (original and each effect preset) as chips: A/B switch keeping the position, waveform seek, MP3/WAV downloads, details
 // Workspace: Gianluca De Novi's workspace · Author: Gianluca De Novi
 // Saved: 2026-11-30
@@ -29,9 +29,10 @@ function render(ctx) {
     PAUSE = '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg>',
     DL = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
     INFO = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r=".6" fill="currentColor"/></svg>';
+  var TRASH = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
   var FONT = 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
   el.innerHTML = '<style>'
-    + '.sk{display:flex;flex-direction:column;height:100%;min-height:0;font:13px/1.4 ' + FONT + ';color:#1d1640;background:#fbf9ff;border-radius:14px;overflow:hidden}.sk *{box-sizing:border-box}'
+    + '.sk{position:relative;display:flex;flex-direction:column;height:100%;min-height:0;font:13px/1.4 ' + FONT + ';color:#1d1640;background:#fbf9ff;border-radius:14px;overflow:hidden}.sk *{box-sizing:border-box}'
     + '.sk-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 14px;color:#fff;'
     + 'background:radial-gradient(60% 160% at 100% 50%,#ffd08a 0%,rgba(255,208,138,0) 70%),radial-gradient(50% 160% at 55% 100%,#ff86c8 0%,rgba(255,134,200,0) 70%),linear-gradient(90deg,#5b5cf0 0%,#8a7cf0 45%,#e9a2c8 80%,#ffd08a 100%)}'
     + '.sk-title{font-weight:800;font-size:15px;text-shadow:0 1px 8px rgba(40,20,110,.25)}.sk-sum{font-size:12px;opacity:.95;margin-right:auto;text-shadow:0 1px 8px rgba(40,20,110,.25)}'
@@ -39,7 +40,7 @@ function render(ctx) {
     + '.sk-hb:hover{background:rgba(255,255,255,.36)}.sk-hb:disabled{opacity:.45;cursor:default}'
     + '.sk-text{padding:10px 16px;font-size:13.5px;color:#3d2a78;background:#f4f0fd;border-bottom:1px solid #ece4f8;white-space:pre-wrap;display:none}'
     + '.sk-list{flex:1;overflow:auto;padding:8px 10px;display:flex;flex-direction:column;gap:6px}'
-    + '.sk-row{display:grid;grid-template-columns:44px minmax(130px,190px) 1fr auto auto 30px;gap:12px;align-items:center;padding:9px 12px;border-radius:12px;background:#fff;border:1px solid #ece4f8;box-shadow:0 1px 3px rgba(60,20,110,.06);outline:none}'
+    + '.sk-row{display:grid;grid-template-columns:44px minmax(130px,190px) 1fr auto auto 30px 30px;gap:12px;align-items:center;padding:9px 12px;border-radius:12px;background:#fff;border:1px solid #ece4f8;box-shadow:0 1px 3px rgba(60,20,110,.06);outline:none}'
     + '.sk-row:focus-visible,.sk-row.cur{border-color:#a98be6;box-shadow:0 4px 16px rgba(91,92,240,.14)}'
     + '.sk-play{width:40px;height:40px;border-radius:50%;border:0;color:#fff;cursor:pointer;display:grid;place-items:center;padding:0;background:linear-gradient(135deg,#5b5cf0,#ff7ab8);box-shadow:0 3px 10px rgba(91,92,240,.3)}'
     + '.sk-play:disabled{opacity:.35;cursor:default;box-shadow:none}.sk-play.busy{position:relative;opacity:.75;cursor:progress}.sk-play.busy svg{opacity:0}'
@@ -54,13 +55,15 @@ function render(ctx) {
     + '.sk-time{font-size:11.5px;color:#4d3f70;font-variant-numeric:tabular-nums;white-space:nowrap}'
     + '.sk-dl{display:flex;gap:5px}.sk-dl button{display:inline-flex;align-items:center;gap:4px;border:1px solid #d9cdea;background:#fff;color:#3a24b8;border-radius:8px;padding:6px 9px;font:700 11.5px ' + FONT + ';cursor:pointer}'
     + '.sk-dl button:hover{background:#f3edfd}.sk-dl button:disabled{opacity:.35;cursor:default}'
-    + '.sk-ic{width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:#9b8cc0;cursor:pointer;display:grid;place-items:center;padding:0}.sk-ic:hover,.sk-ic.on{background:#f1eaf9;color:#3a24b8}'
+    + '.sk-ic{width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:#9b8cc0;cursor:pointer;display:grid;place-items:center;padding:0}.sk-ic:hover,.sk-ic.on{background:#f1eaf9;color:#3a24b8}.sk-ic.del:hover{background:#ffe8ec;color:#d0304f}'
+    + '.sk-undo{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:none;align-items:center;gap:12px;padding:8px 8px 8px 16px;border-radius:999px;background:#2a1b5c;color:#fff;font-size:12.5px;box-shadow:0 8px 24px rgba(40,20,110,.3);z-index:3;white-space:nowrap}'
+    + '.sk-undo.on{display:flex}.sk-undo button{border:0;border-radius:999px;padding:4px 12px;font:700 12px ' + FONT + ';cursor:pointer;background:#fff;color:#2a1b5c}'
     + '.sk-det{grid-column:1/-1;display:none;border-top:1px dashed #e4d9f5;padding:10px 4px 4px;font-size:12px}.sk-row.open .sk-det{display:block}'
     + '.sk-det dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px 14px;margin:0 0 8px}'
     + '.sk-det dt{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:#8a7bab;font-weight:700}.sk-det dd{margin:0;word-break:break-word}'
     + '.sk-det .ch{font-size:11.5px;color:#4d3f70;padding:3px 0}.sk-det .ch b{color:#24184d}'
     + '.sk-empty{padding:40px 20px;text-align:center;color:#6a5a8c}'
-    + '@media (max-width:700px){.sk-row{grid-template-columns:44px 1fr auto 30px}.sk-main{grid-column:1/-1;order:5}.sk-dl{grid-column:1/-1;order:6;justify-content:flex-end}}'
+    + '@media (max-width:700px){.sk-row{grid-template-columns:44px 1fr auto 30px 30px}.sk-main{grid-column:1/-1;order:5}.sk-dl{grid-column:1/-1;order:6;justify-content:flex-end}}'
     + '.sk.dk{background:var(--bg,var(--panel,#15161c));color:var(--ink,#e7e5ef)}'
     + '.sk.dk .sk-head{background:radial-gradient(60% 160% at 100% 50%,#8a5a2e 0%,rgba(138,90,46,0) 70%),radial-gradient(50% 160% at 55% 100%,#8a2f64 0%,rgba(138,47,100,0) 70%),linear-gradient(90deg,#2c2b8a 0%,#45388a 45%,#6a3a66 80%,#7a5a36 100%)}'
     + '.sk.dk .sk-text{background:var(--panel-2,#252632);color:var(--ink,#e7e5ef);border-bottom-color:var(--line,#2e2f3a)}'
@@ -68,13 +71,17 @@ function render(ctx) {
     + '.sk.dk .sk-info span,.sk.dk .sk-wave .wait,.sk.dk .sk-empty,.sk.dk .sk-det dt{color:var(--ink-3,#8d8a9e)}.sk.dk .sk-time,.sk.dk .sk-det .ch{color:var(--ink-2,#b9b6c8)}.sk.dk .sk-det .ch b{color:var(--ink,#e7e5ef)}'
     + '.sk.dk .sk-wave{background:var(--panel-2,#252632)}.sk.dk .sk-vers button,.sk.dk .sk-dl button{background:var(--panel-2,#252632);border-color:var(--line,#2e2f3a);color:#c4b3ff}'
     + '.sk.dk .sk-vers button.on{background:linear-gradient(135deg,#5b5cf0,#ff7ab8);color:#fff;border-color:transparent}.sk.dk .sk-ic{color:var(--ink-3,#8d8a9e)}.sk.dk .sk-ic:hover,.sk.dk .sk-ic.on{background:var(--panel-2,#252632);color:#c4b3ff}'
-    + '.sk.dk .sk-det{border-top-color:var(--line,#2e2f3a)}'
+    + '.sk.dk .sk-det{border-top-color:var(--line,#2e2f3a)}.sk.dk .sk-ic.del:hover{background:rgba(208,48,79,.2);color:#ff8fa3}.sk.dk .sk-undo{background:#5b5cf0}'
     + '</style><div class="sk"><div class="sk-head"><span class="sk-title">Your takes</span><span class="sk-sum"></span>'
     + '<button class="sk-hb sk-zip" type="button" title="Every take and version (WAV and MP3), as one zip">' + DL + 'All</button></div>'
-    + '<div class="sk-text"></div><div class="sk-list"></div></div>';
+    + '<div class="sk-text"></div><div class="sk-list"></div><div class="sk-undo"><span></span><button type="button">Undo</button></div></div>';
   var $ = function (s) { return el.querySelector(s); };
   var list = $('.sk-list'), root = $('.sk'), dark = false;
   var takes = {}, order = [], playing = null, actx = null, raf = 0, an = null, fbuf = null, meterT = 0, lastKey = '';
+  var hidden = (ctx.state && ctx.state.hidden) || {}, undoT = 0;   // deleted takes, "run|stem" -> 1, kept with the view
+  function hkey(t) { return lastKey + '|' + t.key; }
+  function shown() { return order.filter(function (t) { return !hidden[hkey(t)]; }); }
+  function keepHidden() { var k = {}; Object.keys(hidden).forEach(function (x) { if (x.indexOf(lastKey + '|') === 0) k[x] = 1; }); hidden = k; if (ctx.saveState) ctx.saveState({ hidden: hidden }, true); }
 
   // ---------------------------------------------------------------- data in
   function stem(n) { return String(n || '').split('/').pop().replace(/\.[^.]+$/, ''); }
@@ -156,7 +163,7 @@ function render(ctx) {
       + '<div class="sk-main"><div class="sk-vers"></div><div class="sk-wave"><canvas></canvas><div class="wait">loading the audio' + ELL + '</div><div class="tip"></div></div></div>'
       + '<span class="sk-time">0:00.0</span>'
       + '<div class="sk-dl"><button type="button" data-d="mp3" title="Download the MP3 of this version">' + DL + 'MP3</button><button type="button" data-d="wav" title="Download the WAV of this version">' + DL + 'WAV</button></div>'
-      + '<button class="sk-ic" type="button" title="Details and effect chain">' + INFO + '</button><div class="sk-det"></div>';
+      + '<button class="sk-ic" type="button" title="Details and effect chain">' + INFO + '</button><button class="sk-ic del" type="button" title="Delete this take (Del)">' + TRASH + '</button><div class="sk-det"></div>';
     var audio = new Audio(); audio.preload = 'none'; audio.volume = (p.volume == null ? 80 : +p.volume) / 100; t.audio = audio;
     var pb = r.querySelector('.sk-play'), wave = r.querySelector('.sk-wave'), tip = r.querySelector('.tip');
     pb.onclick = function () { toggle(t); };
@@ -177,9 +184,11 @@ function render(ctx) {
     r.querySelector('[data-d="wav"]').onclick = function () { download(t, 'wav', this); };
     r.querySelector('[data-d="mp3"]').onclick = function () { download(t, 'mp3', this); };
     r.querySelector('.sk-ic').onclick = function () { var on = r.classList.toggle('open'); this.classList.toggle('on', on); if (on) details(t); };
+    r.querySelector('.sk-ic.del').onclick = function () { remove(t); };
     r.addEventListener('keydown', function (e) {
       if (e.target !== r) return;
       if (e.key === ' ') { toggle(t); e.preventDefault(); }
+      else if (e.key === 'Delete' || e.key === 'Backspace') { remove(t); e.preventDefault(); }
       else if (e.key >= '1' && e.key <= '9') { var v = t.vers[+e.key - 1]; if (v) choose(t, v.id); e.preventDefault(); }
       else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { if (audio.duration) { audio.currentTime = Math.max(0, Math.min(audio.duration, audio.currentTime + (e.key === 'ArrowRight' ? 2 : -2))); draw(t); } e.preventDefault(); }
     });
@@ -284,19 +293,29 @@ function render(ctx) {
       .then(function () { btn.innerHTML = label; btn.disabled = false; });
   }
   $('.sk-zip').onclick = function () {
-    var fs = []; order.forEach(function (t) { t.vers.forEach(function (v) { if (v.wav) fs.push({ name: v.wav.name, file: v.wav }); if (v.mp3) fs.push({ name: v.mp3.name, file: v.mp3 }); }); });
+    var fs = []; shown().forEach(function (t) { t.vers.forEach(function (v) { if (v.wav) fs.push({ name: v.wav.name, file: v.wav }); if (v.mp3) fs.push({ name: v.mp3.name, file: v.mp3 }); }); });
     if (!fs.length) return;
     var btn = this, label = btn.innerHTML; btn.disabled = true; btn.textContent = 'Gathering' + ELL;
     var done = function () { btn.innerHTML = label; btn.disabled = false; };
     (ctx.saveFiles ? ctx.saveFiles(fs, fs.length + ' speech files') : Promise.reject(new Error('this EsaSim version cannot save several files at once'))).then(done).catch(function (e) { done(); ctx.status && ctx.status('Could not gather the files: ' + e.message); });
   };
+  function remove(t) {                        // delete a take from the list, with Undo
+    if (t.audio && !t.audio.paused) t.audio.pause();
+    if (playing === t) playing = null;
+    hidden[hkey(t)] = 1; keepHidden(); layout();
+    var u = $('.sk-undo'), m = t.meta || {};
+    u.querySelector('span').textContent = voiceName(m.voice) + ', take ' + (m.take || t.seq + 1) + ' deleted';
+    u.querySelector('button').onclick = function () { delete hidden[hkey(t)]; keepHidden(); layout(); u.classList.remove('on'); };
+    u.classList.add('on'); clearTimeout(undoT); undoT = setTimeout(function () { u.classList.remove('on'); }, 7000);
+  }
   function layout() {
-    list.replaceChildren.apply(list, order.map(row));
-    order.forEach(paint);
-    if (!order.length) { var e = document.createElement('div'); e.className = 'sk-empty'; e.textContent = 'No takes yet: type a text in the Speech Studio and press Speak. Every voice gives a take, with a version for each effect preset.'; list.appendChild(e); }
-    var nv = order.reduce(function (s, t) { return s + t.vers.length; }, 0);
-    $('.sk-sum').textContent = order.length ? order.length + ' take' + (order.length > 1 ? 's' : '') + ' ' + DOT + ' ' + nv + ' versions ' + DOT + ' keys 1' + U(8211) + '9 switch versions' : '';
-    $('.sk-zip').disabled = !order.length;
+    var vis = shown();
+    list.replaceChildren.apply(list, vis.map(row));
+    vis.forEach(paint);
+    if (!vis.length) { var e = document.createElement('div'); e.className = 'sk-empty'; e.textContent = order.length ? 'You deleted every take of this run. Press Speak in the Speech Studio for new ones.' : 'No takes yet: type a text in the Speech Studio and press Speak. Every voice gives a take, with a version for each effect preset.'; list.appendChild(e); }
+    var nv = vis.reduce(function (s, t) { return s + t.vers.length; }, 0);
+    $('.sk-sum').textContent = vis.length ? vis.length + ' take' + (vis.length > 1 ? 's' : '') + ' ' + DOT + ' ' + nv + ' versions ' + DOT + ' keys 1' + U(8211) + '9 switch versions' : '';
+    $('.sk-zip').disabled = !vis.length;
   }
 
   // ---------------------------------------------------------------- levels for the Studio's rings
