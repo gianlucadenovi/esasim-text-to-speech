@@ -1,5 +1,5 @@
 // ── EsaSim block ──────────────────────────────────────────────────────
-// Speech Studio (ws-text-to-speech-studio) · version 5 · view, JavaScript: function render(ctx)
+// Speech Studio (ws-text-to-speech-studio) · version 6 · view, JavaScript: function render(ctx)
 // Three steps to a spoken take: what to say, the voices, the effects; a gear for the model and GPU/CPU; Speak starts a run and follows it with wavy rings
 // Workspace: Gianluca De Novi's workspace · Author: Gianluca De Novi
 // Saved: 2026-11-30
@@ -524,7 +524,15 @@ function render(ctx) {
     if (gen || mus || energy > 0) raf = requestAnimationFrame(frame);
   }
   function kick() { if (alive && !raf) { lastT = performance.now(); raf = requestAnimationFrame(frame); } }
-  timers.push(setInterval(kick, 400));
+  function oneLogo() {                              // only this logo: hide any other copy drawn in this frame
+    try {
+      Array.prototype.forEach.call(document.querySelectorAll('img'), function (im) {
+        if (im === lg || root.contains(im) && !im.classList.contains('sp-logo')) return;
+        if (im.classList.contains('sp-logo') || im.classList.contains('vs-logo') || /esacode-logo/i.test(im.currentSrc || im.src || '') || (lg.src && im.src === lg.src)) im.style.display = 'none';
+      });
+    } catch (e) {}
+  }
+  timers.push(setInterval(function () { kick(); oneLogo(); }, 400));
   window.__speechStudio = { dispose: function () {
     alive = false; timers.forEach(clearInterval); if (raf) cancelAnimationFrame(raf); raf = 0;
     try { if (root && root.parentNode) root.parentNode.removeChild(root); } catch (e) {}
