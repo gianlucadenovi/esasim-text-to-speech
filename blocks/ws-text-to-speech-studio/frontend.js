@@ -1,5 +1,5 @@
 // ── EsaSim block ──────────────────────────────────────────────────────
-// Speech Studio (ws-text-to-speech-studio) · version 6 · view, JavaScript: function render(ctx)
+// Speech Studio (ws-text-to-speech-studio) · version 7 · view, JavaScript: function render(ctx)
 // Three steps to a spoken take: what to say, the voices, the effects; a gear for the model and GPU/CPU; Speak starts a run and follows it with wavy rings
 // Workspace: Gianluca De Novi's workspace · Author: Gianluca De Novi
 // Saved: 2026-11-30
@@ -109,7 +109,7 @@ function render(ctx) {
     + 'radial-gradient(60% 45% at 42% 0%,#6fa8f2 0%,rgba(111,168,242,0) 70%),'
     + 'linear-gradient(90deg,#5b5cf0 0%,#7b72f0 30%,#e9a2c8 70%,#ffd08a 100%)}'
     + '.sp *{box-sizing:border-box}'
-    + '.sp-logo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:min(46%,340px);width:auto;opacity:.13;pointer-events:none;z-index:0;display:none}'
+    + '.sp-logo{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);height:min(34vh,180px);width:auto;opacity:.13;pointer-events:none;z-index:0;display:none}'
     + '.sp-ring{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}'
     + '.sp-top{position:relative;z-index:2;display:flex;align-items:center;gap:10px;padding:14px 16px 0;min-height:58px}'
     + '.sp-gear{width:40px;height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.2);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(8px);transition:transform .25s,background .2s}'
