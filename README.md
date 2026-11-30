@@ -8,7 +8,7 @@
 
 **Type the words. Choose a voice. Hear it spoken, then make it sound like a phone call, a 1940s radio, a cathedral or a robot.**
 
-Turn any text into natural speech with open text-to-speech models from Hugging Face, run on your own NVIDIA GPU or on any CPU. Pick one or more voices, press **Speak**, and listen to every take **before and after** the voice effects: 43 presets in five categories, plus sliders to fine-tune pitch, speed, reverb, echo, EQ and more. Every take can be downloaded as WAV or MP3.
+Turn any text into natural speech with open text-to-speech models from Hugging Face, run on your own NVIDIA GPU or on any CPU. The **Speech Studio** walks you through three steps (what to say, who says it, how it should sound) on a colourful gradient, then follows the run with wavy rings around the EsaSim logo. Every take lands in one list where you switch between the original and each effect **while it plays**, at the same position, and download WAV or MP3. 43 effect presets in five categories, plus sliders to fine-tune pitch, speed, reverb, echo, EQ and more.
 
 ![type](https://img.shields.io/badge/type-Generative%20Audio-blue) ![language](https://img.shields.io/badge/language-Python-3776AB) ![runs on](https://img.shields.io/badge/runs%20on-NVIDIA%20%7C%20CPU-6f42c1) ![models](https://img.shields.io/badge/models-Hugging%20Face-ffcc4d) ![output](https://img.shields.io/badge/output-WAV%20%7C%20MP3%20%7C%20CSV%20%7C%20JSON-178c8c) [![made with](https://img.shields.io/badge/made%20with-EsaSim-0b7285)](https://esacode.com/)
 
@@ -20,9 +20,9 @@ A text-to-speech model reads your text, works out how each word is pronounced, a
 
 Each **voice** you choose gives its own take, so you can hear the same sentence from several speakers side by side. With Bark and MMS-TTS the **seed** changes the delivery too, so several takes per voice give you different readings to choose from.
 
-The speech then goes through the **Voice filters**: a chain of studio effects (EQ, compression, distortion, bit crushing, chorus, phaser, echo, reverb, ring modulation, tremolo, tape hiss, vinyl crackle) arranged into ready-made presets. You can render one take through several presets at once to compare them.
+The speech then goes through the **Voice filters**: a chain of studio effects (EQ, compression, distortion, bit crushing, chorus, phaser, echo, reverb, ring modulation, tremolo, tape hiss, vinyl crackle) arranged into ready-made presets. You can render every take through several presets at once and compare them A/B.
 
-**Text → speech takes (one per voice and seed) → voice effects → original and filtered players, waveforms and tables.**
+**Text → speech takes (one per voice and seed) → voice effects → one list of takes, each with its original and effect versions.**
 
 The models download from Hugging Face into the worker's cache on first use and run on that machine. No hosted speech API is used. Takes already spoken with the same settings are kept in the worker's cache, so changing only the effects is almost instant.
 
@@ -34,14 +34,10 @@ The models download from Hugging Face into the worker's cache on first use and r
 
 | Block | What it does |
 |---|---|
-| **START HERE · Text, voice, effects & Speak** | The Text to Speech Studio. Type the text and choose the model, voices and where it runs, then the effect category, preset and any presets to compare. Fine-tune with sliders and press **▶ Speak**. Shows live progress. |
+| **START HERE · Speech Studio** | Three steps: the text, the voices, the effects. A gear opens the model, where it runs and the first seed. **Speak** starts a run with these settings and shows its progress, with rings that move while it speaks. |
+| **2 · Listen and download** | One row per take (voice and seed). Its versions, *Original* and each effect preset, are chips: switch while it plays and the position is kept. Waveform with seek, **MP3 / WAV** downloads of the version shown, ⓘ details with the effect chain, and **All** as one zip. |
 | **1 · Text to speech** | Runs the chosen model on the GPU or the CPU and writes one WAV (with an MP3 copy) per voice and seed, plus a table and a manifest. |
-| **2 · Voice filters** | Applies the preset and your adjustments to every take, or every comparison preset to every take. |
-| **3a · Original takes** | A player and **Download WAV / MP3** buttons for each take as the model made it. |
-| **3b · Filtered takes** | The same for each take after the effects. |
-| **4 · Waveforms (filtered)** | Zoom, scroll and play the filtered signals. |
-| **5a · Takes** | Voice, seed, speed, duration, sample rate, device and whether it came from the cache. |
-| **5b · Filter chain** | The exact chain of effects applied to every file. |
+| **Voice filters** | Applies the preset and your adjustments to every take, or every comparison preset to every take. |
 
 ## The models
 
@@ -54,11 +50,9 @@ The models download from Hugging Face into the worker's cache on first use and r
 
 **Which one?** For the cleanest result, Kokoro. For acting, emotion and a different reading on each take, Bark on a GPU. For a language Kokoro and Bark do not speak, MMS-TTS.
 
-**Default demo:** Kokoro says *"Physical AI."* with three male voices (Michael, Adam, George), and the **Studio voice** effect is applied to each.
-
 ## The effects
 
-Pick a **Category**, then a **Preset**: a line under the dropdowns says what it sounds like. Use **Compare with…** to add more presets. Every take is then rendered through each of them.
+In step 3, pick a **category** chip, then click a **preset** tile: each tile says what it sounds like. **+ compare** on a tile renders that preset too, so every take gets one version per preset.
 
 | Category | Presets |
 |---|---|
@@ -80,7 +74,7 @@ Double-click a slider to reset it; **Reset fine-tuning** resets them all. The ef
 
 - **NVIDIA GPU:** used when PyTorch sees a CUDA GPU (Bark in half precision). Recommended for Bark.
 - **CPU:** fully supported. Kokoro and MMS-TTS are quick on a CPU. Bark works but is much slower.
-- **Run on** in the Studio: **Auto** uses a GPU if the machine has one, otherwise the CPU. **NVIDIA GPU** sends the run only to machines with one and stops with an explanation if PyTorch cannot see it there. **CPU** never uses the GPU.
+- **Run on** (in the Studio's gear): **Auto** uses a GPU if the machine has one, otherwise the CPU. **NVIDIA GPU** sends the run only to machines with one and stops with an explanation if PyTorch cannot see it there. **CPU** never uses the GPU.
 - **Voice filters** always run on the CPU (Spotify's open-source *pedalboard*), on the same machine as the speech.
 - **Cache:** model weights go into the worker's Hugging Face cache, and finished takes into its `tts-takes` cache. Both are reused by later runs.
 
@@ -98,14 +92,16 @@ Double-click a slider to reset it; **Reset fine-tuning** resets them all. The ef
 ## How to run it
 
 1. Under **Compute**, check that a machine is available for this project.
-2. Open [**1 · Speak and filter**](https://esacode.com/app/projects/33/flows/116) and switch to **View**. Find the **Text to Speech Studio**.
-3. **Text & voice:** type exactly the words to say. Choose the **Model** and **Run on**, and add voices from **Add a voice**. Each voice appears as a chip; × removes it.
-4. **Effects:** choose a **Category** and a **Preset**. Optionally add presets with **Compare with…** and open **Fine-tune** for your own adjustments.
-5. Press **▶ Speak** (or **Ctrl+Enter** in the text box). The View starts a run with these settings for that run only. You don't need to edit the Blueprint.
-6. Follow the progress bar. When the run ends, listen in **3a · Original** and **3b · Filtered** and download the WAV or MP3 of any take.
-7. To try other effects on the same speech, change them and press **Re-apply effects**. The takes come from the cache, so only the effects are computed again.
+2. Open [**1 · Speak and filter**](https://esacode.com/app/projects/33/flows/116) and switch to **View**. Start in the **Speech Studio**.
+3. **Step 1 · What should it say?** Type exactly the words to speak, or click one of the example chips, and press **Enter** or the arrow.
+4. **Step 2 · Who should say it?** Pick a group (accent or language), then click one or more voice cards; each voice gives its own take. Set the takes per voice and the speaking speed.
+5. **Step 3 · How should it sound?** Choose a category and a preset; add **+ compare** on other tiles to hear them too, and open **Fine-tune** if you like.
+6. The **gear** (top left) changes the model, **Run on** and the first seed. Changing the model picks a default voice for it.
+7. Press **Speak** (or **Ctrl+Enter**). The View starts a run with these settings for that run only; you don't need to edit the Blueprint. The run screen shows the phase, the progress and the device, while the rings around the logo move.
+8. In **2 · Listen and download**, press play on a take and click its version chips (or keys **1–9** on the focused row) to compare the original and the effects at the same point. Click or drag the waveform to seek; download the MP3 or WAV of the version shown, or **All** as a zip. While a take plays, the Studio's rings move with the voice.
+9. **Try other effects** goes back to step 3: the same speech comes from the cache, so only the effects are computed again. **New text** clears the text and starts from step 1.
 
-Your text and choices stay in the Studio between runs. A new run can start once the previous one has finished. A normal Blueprint **Run** also works: it speaks with the settings stored on the blocks.
+Your text and choices stay in the Studio between runs. A new run can start once the previous one has finished. A normal Blueprint **Run** also works: it speaks with the settings stored on the blocks. Both views follow EsaSim's dark mode.
 
 ## Settings worth knowing
 
@@ -126,7 +122,7 @@ Your text and choices stay in the Studio between runs. A new run can start once 
 
 Each run produces:
 
-- **Original takes**: `speech_01_am-michael_seed1.wav` and so on, 16-bit PCM, with an MP3 copy of each. Kokoro and Bark take are at 24 kHz, MMS-TTS at 16 kHz.
+- **Original takes**: `speech_01_am-michael_seed1.wav` and so on, 16-bit PCM, with an MP3 copy of each. Kokoro and Bark takes are at 24 kHz, MMS-TTS at 16 kHz.
 - **Filtered takes**: the same names with the preset added, e.g. `speech_01_am-michael_seed1_fx-studio-voice.wav`, again with MP3 copies. With comparisons, one file per take and preset.
 - **`takes.csv`**: one row per take with voice, seed, speed, duration, sample rate, generation time, device and whether it came from the cache.
 - **`filters.csv`**: one row per filtered file with its preset and the full effect chain.
@@ -144,8 +140,9 @@ Review each model card before commercial use. These voices are synthetic: do not
 
 ## Notes
 
-- **Tested:** Kokoro 82M on a CPU, with three voices and the Studio voice effect: about 20 s to load the model, then about a second for each 2-second take. **Not yet tested here:** Bark and MMS-TTS, and generation on a GPU.
-- **Server2 PC:** EsaSim lists its Tesla V100, but the worker's PyTorch cannot see it ("No CUDA GPUs are available"), so *Auto* falls back to the CPU there and *NVIDIA GPU* stops with that message. Check the NVIDIA driver on that machine. The GPU of *Gianluca De Novi PC* (RTX 3070) works with other projects.
+- **Tested:** Kokoro 82M on a CPU (Server1 PC), with two voices (Michael, Emma), Studio voice compared with Robot: the whole run took about a minute including the model load, then about a second per 2-second take; the filters took 2 seconds. **Not yet tested here:** Bark and MMS-TTS, and generation on a GPU.
+- The takes list shows the takes of the run on screen; a new run replaces them. Download the ones you want to keep, or find older runs under **Results**.
+- **Server2 PC:** EsaSim lists its Tesla V100, but the worker's PyTorch cannot see it ("No CUDA GPUs are available"), so *Auto* falls back to the CPU there and *NVIDIA GPU* stops with that message. Check the NVIDIA driver on that machine.
 - Kokoro's Japanese and Chinese voices need extra language packs and are not offered.
 - MMS-TTS reads Latin-script languages directly; some languages in other scripts need romanisation first.
 - The first run on a machine takes longer: it installs the packages and downloads the models.
