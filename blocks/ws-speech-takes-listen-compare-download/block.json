@@ -1,0 +1,101 @@
+{
+    "id": "ws-speech-takes-listen-compare-download",
+    "version": "1",
+    "name": "Speech takes · listen, compare, download",
+    "category": "Visualizers",
+    "icon": "waveform",
+    "side": "frontend",
+    "customizable": true,
+    "summary": "One row per spoken take with its versions (original and each effect preset) as chips: A/B switch keeping the position, waveform seek, MP3/WAV downloads, details",
+    "help": "Wire the Text to speech block's speech, mp3, table and metadata outputs into Speech, Speech MP3, Takes table and Manifest, and the Voice filters block's filtered, mp3 and table outputs into Filtered, Filtered MP3 and Filters table. Each take (voice and seed) is one row; its versions are chips: click one (or press 1-9 on the focused row) to switch while it plays, at the same position. Click or drag the waveform to seek. The info button shows the voice, seed, model and each version's effect chain. While a take plays, its levels are sent to the Speech Studio for its rings.",
+    "inputs": [
+        {
+            "id": "speech",
+            "label": "Speech",
+            "type": "files",
+            "many": true,
+            "formats": [
+                "wav"
+            ]
+        },
+        {
+            "id": "speech_mp3",
+            "label": "Speech MP3",
+            "type": "files",
+            "many": true,
+            "optional": true,
+            "formats": [
+                "mp3"
+            ]
+        },
+        {
+            "id": "takes",
+            "label": "Takes table",
+            "type": "table",
+            "many": true,
+            "optional": true,
+            "formats": [
+                "csv"
+            ]
+        },
+        {
+            "id": "filtered",
+            "label": "Filtered",
+            "type": "files",
+            "many": true,
+            "optional": true,
+            "formats": [
+                "wav"
+            ]
+        },
+        {
+            "id": "filtered_mp3",
+            "label": "Filtered MP3",
+            "type": "files",
+            "many": true,
+            "optional": true,
+            "formats": [
+                "mp3"
+            ]
+        },
+        {
+            "id": "filters",
+            "label": "Filters table",
+            "type": "table",
+            "many": true,
+            "optional": true,
+            "formats": [
+                "csv"
+            ]
+        },
+        {
+            "id": "manifest",
+            "label": "Manifest",
+            "type": "files",
+            "many": true,
+            "optional": true,
+            "formats": [
+                "json"
+            ]
+        }
+    ],
+    "outputs": [],
+    "params": [
+        {
+            "key": "volume",
+            "label": "Volume",
+            "type": "number",
+            "default": 80,
+            "min": 0,
+            "max": 100
+        }
+    ],
+    "view": {
+        "w": 6,
+        "h": 7,
+        "resize": "both"
+    },
+    "esasim": {
+        "version": 1
+    }
+}
