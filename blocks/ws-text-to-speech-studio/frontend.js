@@ -1,5 +1,5 @@
 // ── EsaSim block ──────────────────────────────────────────────────────
-// Speech Studio (ws-text-to-speech-studio) · version 8 · view, JavaScript: function render(ctx)
+// Speech Studio (ws-text-to-speech-studio) · version 9 · view, JavaScript: function render(ctx)
 // Three steps to a spoken take: what to say, the voices, the effects; a gear for the model and GPU/CPU; Speak starts a run and follows it with wavy rings
 // Workspace: Gianluca De Novi's workspace · Author: Gianluca De Novi
 // Saved: 2026-11-30
@@ -42,10 +42,10 @@ function render(ctx) {
   };
   VOICES['Bark'] = VOICES['Bark small'];
   var MODELS = [
-    { id: 'Kokoro 82M', size: '82M', tag: 'Best quality', note: 'Natural, clear narration. Fast even on a CPU.', hw: 'CPU OK', lic: 'Apache-2.0', speed: true },
-    { id: 'Bark small', size: 'small', tag: 'Expressive', note: 'A new reading on every seed; write [laughs], [sighs] or ... in the text.', hw: 'GPU recommended', lic: 'MIT', speed: false },
-    { id: 'Bark', size: 'large', tag: 'Richer Bark', note: 'Larger Bark: richer, slower.', hw: 'GPU recommended', lic: 'MIT', speed: false },
-    { id: 'MMS-TTS', size: 'light', tag: '1,100+ languages', note: 'One voice per language; light and fast.', hw: 'CPU OK', lic: 'CC-BY-NC (non-commercial)', speed: true }
+    { id: 'Kokoro 82M', size: '82M', tag: 'Best quality', note: 'Natural, clear narration. Fast even on a CPU.', hw: 'CPU OK', lic: 'Apache-2.0', speed: true, fmt: 'FP32', gpu: 4, parts: [[0.082, 0.3]], rest: 0 },
+    { id: 'Bark small', size: 'small', tag: 'Expressive', note: 'A new reading on every seed; write [laughs], [sighs] or ... in the text.', hw: 'GPU recommended', lic: 'MIT', speed: false, fmt: 'FP32', gpu: 2, parts: [[0.36, 0.97]], rest: 0.015 },
+    { id: 'Bark', size: 'large', tag: 'Richer Bark', note: 'Larger Bark: richer, slower.', hw: 'GPU recommended', lic: 'MIT', speed: false, fmt: 'FP32', gpu: 2, parts: [[1.06, 0.97]], rest: 0.015 },
+    { id: 'MMS-TTS', size: 'light', tag: '1,100+ languages', note: 'One voice per language; light and fast.', hw: 'CPU OK', lic: 'CC-BY-NC (non-commercial)', speed: true, fmt: 'FP32', gpu: 4, parts: [[0.036, 0.5]], rest: 0 }
   ];
   var BY = {}; MODELS.forEach(function (m) { BY[m.id] = m; });
   var DEFAULT_VOICES = { 'Kokoro 82M': ['am_michael'], 'Bark small': ['v2/en_speaker_6'], 'Bark': ['v2/en_speaker_6'], 'MMS-TTS': ['eng'] };
@@ -77,9 +77,22 @@ function render(ctx) {
     ['Pep talk', 'You have trained for this. Breathe, focus, and give it everything you have got. Let us go!']
   ];
   var DEVICES = ['Auto (GPU if present)', 'NVIDIA GPU', 'CPU'];
+  // quantization: the values the Text to speech block takes, and the size of the model at each (estimates: the run's log
+  // gives the measured sizes). A model part: [billions of parameters, share of them in Linear layers (what is quantized)].
+  var QV = { original: "Original (the model's own precision)", dyn8: '8-bit dynamic (weights and activations)', w8: '8-bit weights' };
+  var QUANTS = [['original', 'Original'], ['dyn8', '8-bit dynamic'], ['w8', '8-bit weights']];
+  function qsize(m, mode, bytes) {
+    var gb = (m.rest || 0) * bytes;
+    (m.parts || []).forEach(function (p) {
+      var lin = p[0] * p[1];
+      gb += mode === 'original' ? p[0] * bytes : lin * 1.03 + (p[0] - lin) * bytes;
+    });
+    return gb;
+  }
+  function gbs(x) { return x < 0.1 ? Math.round(x * 1000) + ' MB' : (x < 1 ? Math.round(x * 100) / 100 : Math.round(x * 10) / 10) + ' GB'; }
 
   // ---------- state
-  var defaults = { text: '', model: 'Kokoro 82M', voiceList: ['am_michael'], vgroup: '', takes: 1, seed: 1, speed: 1, device: DEVICES[0],
+  var defaults = { text: '', model: 'Kokoro 82M', voiceList: ['am_michael'], vgroup: '', takes: 1, seed: 1, speed: 1, device: DEVICES[0], quant: 'original',
     category: 'Clean & broadcast', preset: 'Studio voice', compareList: [] };
   SLIDERS.forEach(function (s) { defaults[s[0]] = s[5]; });
   TOGGLES.forEach(function (t) { defaults[t[0]] = false; });
@@ -91,6 +104,7 @@ function render(ctx) {
   if (!CAT_OF[st.preset]) st.preset = 'Studio voice';
   st.category = CAT_OF[st.preset];
   if (DEVICES.indexOf(st.device) < 0) st.device = DEVICES[0];
+  if (!QV[st.quant]) st.quant = 'original';
   var page = (ctx.state && ctx.state.page) || 1, gear = false, busy = false, msg = '', lastRun = (ctx.state && ctx.state.lastRun) || null;
   function persist(sync) { if (ctx.saveState) ctx.saveState({ settings: st, page: page, lastRun: lastRun }, !!sync); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -155,6 +169,7 @@ function render(ctx) {
     + '.sp-tag.plain{padding:3px 10px}'
     + '.sp-seg{display:inline-flex;background:#f1eaf9;border-radius:12px;padding:3px;gap:3px}.sp-seg button{border:0;background:transparent;border-radius:9px;padding:7px 13px;font:600 12.5px ' + FONT + ';color:#4d3f70;cursor:pointer}'
     + '.sp-seg button.on{background:#fff;color:#2a1b5c;box-shadow:0 1px 4px rgba(60,20,110,.15)}'
+    + '.sp-qseg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}.sp-qseg button{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:7px 6px}.sp-qseg button small{display:block;font-size:10px;font-weight:500;opacity:.8;margin-top:1px}'
     + '.sp-row{display:flex;flex-wrap:wrap;gap:16px 22px;align-items:center}'
     + '.sp-f{display:flex;flex-direction:column;gap:5px}.sp-f>span{font-size:11.5px;font-weight:700;color:#6a5a8c}'
     + '.sp input[type=range]{width:100%;accent-color:#5b5cf0}'
@@ -239,6 +254,7 @@ function render(ctx) {
     + '<div class="sp-veil" data-o="veil"></div><aside class="sp-drawer" data-o="drawer"><div class="sp-dh">' + GEAR + 'Settings</div><div class="sp-db">'
     + '<div class="sp-f"><span>Model</span><div style="display:flex;flex-direction:column;gap:8px" data-o="models"></div></div>'
     + '<div class="sp-f"><span>Run on</span><div class="sp-seg" data-o="device"></div><div class="sp-hint">Auto: the worker\'s NVIDIA GPU if PyTorch sees one, else the CPU. The voice effects always run on the CPU.</div></div>'
+    + '<div class="sp-f"><span>Quantization</span><div class="sp-seg sp-qseg" data-o="quant"></div><div class="sp-hint" data-o="qinfo"></div></div>'
     + '<div class="sp-f"><span>First seed (0 = random)</span><input type="number" min="0" max="2147483647" step="1" data-o="seed" style="width:160px"><div class="sp-hint">Take 1 uses this seed, take 2 the next. Bark and MMS-TTS read differently on each seed; Kokoro does not.</div></div>'
     + '</div><button class="sp-done" data-o="done">Done</button></aside>'
     + '</div>';
@@ -264,16 +280,22 @@ function render(ctx) {
   function header() {
     var m = BY[st.model];
     o('mname').querySelector('b').textContent = m.id;
-    o('mname').querySelector('span').textContent = [m.tag, st.device.split(' ')[0] === 'Auto' ? 'GPU or CPU' : st.device, m.lic].join(' ' + DOT + ' ');
+    o('mname').querySelector('span').textContent = [m.tag, st.device.split(' ')[0] === 'Auto' ? 'GPU or CPU' : st.device].concat(st.quant !== 'original' ? [QUANTS.filter(function (q) { return q[0] === st.quant; })[0][1]] : []).concat([m.lic]).join(' ' + DOT + ' ');
   }
   function drawModels() {
-    o('models').innerHTML = MODELS.map(function (m) { return '<button type="button" class="sp-m' + (m.id === st.model ? ' on' : '') + '" data-m="' + esc(m.id) + '"><b>' + esc(m.id) + '</b><span>' + esc(m.note) + '</span><span>' + esc(m.hw + ' ' + DOT + ' ' + m.lic) + '</span></button>'; }).join('');
+    o('models').innerHTML = MODELS.map(function (m) { return '<button type="button" class="sp-m' + (m.id === st.model ? ' on' : '') + '" data-m="' + esc(m.id) + '"><b>' + esc(m.id) + '</b><span>' + esc(m.note) + '</span><span>' + esc([m.fmt + ' ' + gbs(qsize(m, 'original', 4)), m.hw, m.lic].join(' ' + DOT + ' ')) + '</span></button>'; }).join('');
     all('[data-m]').forEach(function (b) { b.onclick = function () {
       var v = b.getAttribute('data-m'); if (v === st.model) return;
       st.model = v; st.voiceList = DEFAULT_VOICES[v].slice(); st.vgroup = ''; persist(); drawModels(); header(); drawVoices();
     }; });
     o('device').innerHTML = DEVICES.map(function (d) { return '<button type="button" data-dv="' + esc(d) + '" class="' + (d === st.device ? 'on' : '') + '">' + esc(d.split(' (')[0]) + '</button>'; }).join('');
     all('[data-dv]').forEach(function (b) { b.onclick = function () { st.device = b.getAttribute('data-dv'); persist(); drawModels(); header(); }; });
+    var m = BY[st.model], cpu = st.device === 'CPU', bytes = cpu ? 4 : m.gpu;   // Bark computes in FP16 on a GPU, the others in FP32
+    o('quant').innerHTML = QUANTS.map(function (q) { return '<button type="button" data-qu="' + q[0] + '" class="' + (q[0] === st.quant ? 'on' : '') + '">' + q[1] + '<small>' + (q[0] === 'original' ? '' : U(8776) + ' ') + gbs(qsize(m, q[0], bytes)) + '</small></button>'; }).join('');
+    all('[data-qu]').forEach(function (b) { b.onclick = function () { st.quant = b.getAttribute('data-qu'); persist(); drawModels(); header(); }; });
+    o('qinfo').innerHTML = '<b>' + esc(m.id) + '</b> is stored in ' + m.fmt + ' (' + gbs(qsize(m, 'original', 4)) + ') and runs in ' + (bytes === 2 ? 'FP16 on the GPU' : 'FP32') + ': ' + gbs(qsize(m, 'original', bytes)) + ' of weights. '
+      + (m.parts[0][1] < 0.6 ? 'It is mostly convolutions: 8-bit changes little. Keep Original.' : '8-bit makes it about ' + gbs(qsize(m, 'w8', bytes)) + ': worth it only when memory is short; the voice changes slightly.')
+      + ' Quantized takes are kept apart from the original ones.';
     o('seed').value = st.seed;
   }
   o('seed').addEventListener('input', function () { st.seed = Math.max(0, Math.floor(+o('seed').value || 0)); persist(); });
@@ -417,7 +439,7 @@ function render(ctx) {
 
   // ---------- run
   function params() {
-    var tts = { text: String(st.text || '').trim(), model: st.model, voices: st.voiceList.join(', '), takes: Math.max(1, Math.floor(+st.takes || 1)), seed: Math.max(0, Math.floor(+st.seed || 0)), speed: +st.speed || 1, device: st.device, use_cache: true };
+    var tts = { text: String(st.text || '').trim(), model: st.model, voices: st.voiceList.join(', '), takes: Math.max(1, Math.floor(+st.takes || 1)), seed: Math.max(0, Math.floor(+st.seed || 0)), speed: +st.speed || 1, device: st.device, use_cache: true, quant: QV[st.quant] };
     var fx = { preset: st.preset, compare: st.compareList.length ? [st.preset].concat(st.compareList).join(', ') : '', speed: +st.fspeed || 1 };
     SLIDERS.forEach(function (s) { if (s[0] !== 'fspeed') fx[s[0]] = +st[s[0]] || 0; });
     fx.echo_feedback = +st.echo_feedback;

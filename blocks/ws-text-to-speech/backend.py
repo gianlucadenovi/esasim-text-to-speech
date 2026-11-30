@@ -1,8 +1,8 @@
 # ── EsaSim block ──────────────────────────────────────────────────────
-# Text to speech (ws-text-to-speech) · version 2 · worker block, Python: def run(ctx)
+# Text to speech (ws-text-to-speech) · version 4 · worker block, Python: def run(ctx)
 # Speak a text with open Hugging Face TTS models (Kokoro, Bark, MMS) on an NVIDIA GPU or the CPU: one WAV + MP3 per voice and seed.
 # Workspace: Gianluca De Novi's workspace · Author: Gianluca De Novi
-# Saved: 2026-11-27
+# Saved: 2026-11-30
 #
 # Inputs   ctx.inputs["id"] is a list of files: .path .name .size .read_text() .read_json()
 #   (none)
@@ -20,6 +20,7 @@
 #   seed        number    First seed (0 = random) = 1
 #   speed       number    Speaking speed = 1
 #   device      select    Run on = "Auto (GPU if present)" of Auto (GPU if present) | NVIDIA GPU | CPU
+#   quant       select    Quantization = "Original (the model's own precision)" of Original (the model's own precision) | 8-b…
 #   use_cache   bool      Reuse takes already made with the same settings = true
 #   token       secret    Hugging Face token = (environment variable ESASIM_SECRET_TOKEN)
 # Runs on  Any worker, NVIDIA GPU. Return a dict to fill the "result" output.
@@ -82,6 +83,155 @@ def sentences(text, limit):
     return out or [text]
 
 
+# ---------------------------------------------------------------- quantization (shared by EsaSim's generative blocks)
+# Original: the model as published. 8-bit dynamic: Linear layers with int8 weights, activations quantized on the fly
+# (torchao; PyTorch's own on a CPU without it). 8-bit weights / 4-bit weights: weight-only (torchao; 4-bit on NVIDIA only).
+# Small parts (under 30M parameters) and decoders (VAE, vocoder) stay as they are.
+QUANT_ORIGINAL = "Original (the model's own precision)"
+QUANT_OPTIONS = [QUANT_ORIGINAL, "8-bit dynamic (weights and activations)", "8-bit weights", "4-bit weights (NVIDIA GPU)"]
+
+
+def quant_mode(value):
+    s = str(value or "").strip().lower()
+    if s.startswith("8-bit dyn") or s in ("dyn8", "int8 dynamic", "dynamic"):
+        return "dyn8"
+    if s.startswith("8") or s in ("w8", "int8"):
+        return "w8"
+    if s.startswith("4") or s in ("w4", "int4", "nf4"):
+        return "w4"
+    return None
+
+
+QUANT_NAMES = {"dyn8": "8-bit dynamic", "w8": "8-bit weights", "w4": "4-bit weights"}
+
+
+def _torchao(ctx):
+    """torchao in a folder of its own (no dependencies: it never changes this worker's torch), installed once."""
+    import importlib
+    import subprocess
+    import sys
+    try:
+        import torchao  # noqa: F401
+        from torchao.quantization import quantize_  # noqa: F401
+        return True
+    except Exception:
+        pass
+    try:
+        from importlib.metadata import version
+        tv = version("torch")
+    except Exception:
+        tv = "unknown"
+    base = os.environ.get("ESASIM_DATA_DIR") or os.environ.get("HF_HOME") or os.path.expanduser("~")
+    folder = os.path.join(base, "esasim-torchao", "torch-" + "".join(c if c.isalnum() or c == "." else "-" for c in tv))
+    marker = os.path.join(folder, ".ready")
+    if not os.path.exists(marker):
+        ctx.log("Installing torchao for quantization (once per worker)...")
+        os.makedirs(folder, exist_ok=True)
+        r = subprocess.run([sys.executable, "-m", "pip", "install", "--upgrade", "--disable-pip-version-check", "--no-input",
+                            "--prefer-binary", "--target", folder, "--no-deps", "torchao"], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace")
+        if r.returncode != 0:
+            ctx.log("torchao could not be installed: %s" % ((r.stderr or r.stdout).strip().splitlines() or ["?"])[-1][:300])
+            return False
+        open(marker, "w").close()
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    try:
+        importlib.invalidate_caches()
+        import torchao  # noqa: F401
+        from torchao.quantization import quantize_  # noqa: F401
+        return True
+    except Exception as e:
+        ctx.log("torchao does not load with this torch (%s): %s" % (tv, str(e).splitlines()[0][:300] if str(e) else type(e).__name__))
+        return False
+
+
+def _ao_config(mode):
+    from torchao import quantization as q
+    names = {"dyn8": ("Int8DynamicActivationInt8WeightConfig", "int8_dynamic_activation_int8_weight"),
+             "w8": ("Int8WeightOnlyConfig", "int8_weight_only"), "w4": ("Int4WeightOnlyConfig", "int4_weight_only")}[mode]
+    for n in names:
+        f = getattr(q, n, None)
+        if f is None:
+            continue
+        if mode != "w4":
+            return f()
+        try:                                                    # tinygemm: CUDA, bfloat16, no extra package
+            return f(group_size=128, int4_packing_format="tile_packed_to_4d")
+        except TypeError:
+            return f(group_size=128)
+    raise RuntimeError("this torchao has no %s" % names[0])
+
+
+def _tensor_bytes(t):
+    """Bytes of a tensor; a quantized tensor subclass (torchao) counts the tensors it is made of."""
+    flat = getattr(t, "__tensor_flatten__", None)
+    if flat is not None and type(t).__name__ not in ("Tensor", "Parameter"):
+        try:
+            names = flat()[0]
+            return sum(_tensor_bytes(getattr(t, a)) for a in names if getattr(t, a, None) is not None)
+        except Exception:
+            pass
+    return t.numel() * t.element_size()
+
+
+def module_bytes(m):
+    """Memory of a module's weights as they are now (quantized weights count their packed size)."""
+    total = sum(_tensor_bytes(t) for t in list(m.parameters()) + list(m.buffers()))
+    for sub in m.modules():                                     # torch.ao dynamic Linear: packed int8 weights
+        pk = getattr(sub, "_packed_params", None)
+        if pk is not None:
+            try:
+                w, b = pk._weight_bias()
+                total += w.numel() + (b.numel() * b.element_size() if b is not None else 0)
+            except Exception:
+                pass
+    return total
+
+
+def quantize_parts(ctx, torch, parts, mode, kind):
+    """Quantize the large parts of a model in place (8-bit here: the speech models compute in 16 or 32 bits).
+    parts: [(name, module)]; kind: nvidia or cpu. Returns (mode used or None, bytes before, bytes after)."""
+    if not mode:
+        return None, 0, 0
+    big = [(n, m) for n, m in parts if m is not None and isinstance(m, torch.nn.Module)
+           and sum(p.numel() for p in m.parameters()) >= 30e6]
+    if not big:
+        ctx.log("Quantization: no part of this model is large enough to be worth it; it runs as it is.")
+        return None, 0, 0
+    before = sum(module_bytes(m) for _, m in big)
+    use_ao = _torchao(ctx)
+    if not use_ao:
+        if kind == "cpu":
+            if mode != "dyn8":
+                ctx.log("Quantization: torchao is not available; 8-bit dynamic (PyTorch's own) instead.")
+            mode = "dyn8"
+        else:
+            ctx.log("Quantization: torchao is not available on this worker; the model runs as it is.")
+            return None, 0, 0
+    import warnings
+    warnings.filterwarnings("ignore", message=".*(quantiz|deprecat|tensor.detach).*")
+    done = []
+    for name, m in big:
+        n = sum(p.numel() for p in m.parameters())
+        try:
+            if not use_ao:
+                if any(p.dtype != torch.float32 for p in m.parameters()):
+                    m.float()                                   # torch.ao dynamic quantization takes float32 Linear layers
+                torch.ao.quantization.quantize_dynamic(m, {torch.nn.Linear}, dtype=torch.qint8, inplace=True)
+            else:
+                from torchao.quantization import quantize_
+                quantize_(m, _ao_config(mode))
+            done.append("%s %.2fB" % (name, n / 1e9))
+        except Exception as e:
+            ctx.log("Quantization: %s stays as it is (%s: %s)." % (name, type(e).__name__, str(e).splitlines()[0][:200] if str(e) else ""))
+    after = sum(module_bytes(m) for _, m in big)
+    if not done:
+        return None, before, before
+    ctx.log("Quantization: %s on %s: %.3f GB -> %.3f GB." % (QUANT_NAMES[mode], ", ".join(done), before / 1e9, after / 1e9))
+    return mode, before, after
+
+
 def run(ctx):
     p = ctx.params
     os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
@@ -116,6 +266,11 @@ def run(ctx):
     speed = max(0.5, min(2.0, float(p.get("speed") or 1.0)))
     want = str(p.get("device") or "Auto")
     use_cache = bool(p.get("use_cache", True))
+    qmode = quant_mode(p.get("quant"))
+    if qmode == "w4":
+        ctx.log("Quantization: 4-bit is not offered for the speech models (small, computing in 16 or 32 bits): 8-bit weights instead.")
+        qmode = "w8"
+    qused = {"mode": None}
     token = None
     if p.get("token_env"):
         token = os.environ.get(str(p["token_env"])) or None
@@ -143,7 +298,7 @@ def run(ctx):
     for v in voices:
         for k in range(takes):
             seed = seed0 + k
-            key = json.dumps([preset, v, text, round(speed, 3), seed if family != "kokoro" else 0], ensure_ascii=False)
+            key = json.dumps([preset, v, text, round(speed, 3), seed if family != "kokoro" else 0] + ([qmode] if qmode else []), ensure_ascii=False)
             h = hashlib.sha1(key.encode("utf-8")).hexdigest()[:16]
             safe = re.sub(r"[^A-Za-z0-9]+", "-", v).strip("-")
             name = "speech_%02d_%s_seed%d.wav" % (len(plan) + 1, safe, seed)
@@ -189,6 +344,8 @@ def run(ctx):
             from kokoro import KPipeline, KModel
             versions["kokoro"] = getattr(kokoro, "__version__", "?")
             model = KModel(repo_id=repo_tpl).to(device).eval()
+            if qmode:
+                qused["mode"] = quantize_parts(ctx, torch, [("Kokoro", model)], qmode, "nvidia" if device == "cuda" else "cpu")[0]
 
             def engine_for(v):
                 lang = v[0]
@@ -212,6 +369,9 @@ def run(ctx):
             dtype = torch.float16 if device == "cuda" else torch.float32
             processor = AutoProcessor.from_pretrained(repo_tpl, token=token)
             model = BarkModel.from_pretrained(repo_tpl, torch_dtype=dtype, token=token).to(device).eval()
+            if qmode:                                            # the three GPT stages; the audio codec stays as it is
+                qused["mode"] = quantize_parts(ctx, torch, [("semantic", getattr(model, "semantic", None)), ("coarse", getattr(model, "coarse_acoustics", None)),
+                                                            ("fine", getattr(model, "fine_acoustics", None))], qmode, "nvidia" if device == "cuda" else "cpu")[0]
             rate = int(model.generation_config.sample_rate)
 
             def synth(v, seed):
@@ -234,6 +394,8 @@ def run(ctx):
                     try:
                         tok = AutoTokenizer.from_pretrained(repo, token=token)
                         m = VitsModel.from_pretrained(repo, token=token).to(device).eval()
+                        if qmode:
+                            qused["mode"] = quantize_parts(ctx, torch, [("MMS-TTS", m)], qmode, "nvidia" if device == "cuda" else "cpu")[0]
                     except OSError:
                         raise ValueError("No MMS-TTS model for language %r (%s)." % (v, repo)) from None
                     engines[v] = (tok, m)
@@ -291,7 +453,8 @@ def run(ctx):
                 ctx.log("No MP3 copies on this machine (%s): WAV only." % str(exc)[:120])
         rows.append({"take": len(rows) + 1, "file": t["name"], "model": preset, "voice": t["voice"], "seed": t["seed"],
                      "speed": speed, "seconds": round(len(audio) / rate, 2), "rate": rate,
-                     "from_cache": "yes" if t["cached"] else "no", "made_in_s": t.get("made_in_s", 0), "device": where})
+                     "from_cache": "yes" if t["cached"] else "no", "made_in_s": t.get("made_in_s", 0), "device": where,
+                     "quantization": QUANT_NAMES.get(qused["mode"] or (qmode if t["cached"] else None), "original")})
     with open(ctx.output("table", "takes.csv"), "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0]))
         w.writeheader()

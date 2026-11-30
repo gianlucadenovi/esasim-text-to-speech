@@ -2,13 +2,13 @@
 
 Speak a text with open Hugging Face TTS models (Kokoro, Bark, MMS) on an NVIDIA GPU or the CPU: one WAV + MP3 per voice and seed.
 
-Write the text to speak, pick a model and one or more voices (comma-separated). Each voice × take makes a WAV (with an MP3 copy). Kokoro 82M: best quality, fast on a CPU; voices like am_michael, am_adam, bm_george (male) or af_heart, af_bella, bf_emma (female), if_sara / im_nicola (Italian). Bark: expressive, can laugh [laughs] or hesitate (…), better on a GPU; voices v2/en_speaker_0 … v2/en_speaker_9, v2/it_speaker_0 …. MMS-TTS: light, 1,100+ languages; the voice is the ISO 639-3 language code (eng, ita, fra, deu, spa). Takes already made with the same settings are reused from the machine's cache, so changing only the filters is quick.
+Write the text to speak, pick a model and one or more voices (comma-separated). Each voice × take makes a WAV (with an MP3 copy). Kokoro 82M: best quality, fast on a CPU; voices like am_michael, am_adam, bm_george (male) or af_heart, af_bella, bf_emma (female), if_sara / im_nicola (Italian). Bark: expressive, can laugh [laughs] or hesitate (…), better on a GPU; voices v2/en_speaker_0 … v2/en_speaker_9, v2/it_speaker_0 …. MMS-TTS: light, 1,100+ languages; the voice is the ISO 639-3 language code (eng, ita, fra, deu, spa). Takes already made with the same settings are reused from the machine's cache, so changing only the filters is quick. Quantization: Original by default; 8-bit (dynamic or weights only) mostly helps Bark, the largest.
 
 An [EsaSim](https://esacode.com/) blueprint block: it runs on a worker, in Python (`backend.py`, `def run(ctx)`).
 
 | | |
 |---|---|
-| Block | `ws-text-to-speech` · version 2 |
+| Block | `ws-text-to-speech` · version 4 |
 | Workspace | Gianluca De Novi's workspace |
 | Author | Gianluca De Novi |
 | Runs on | Any worker, NVIDIA GPU |
@@ -33,6 +33,7 @@ An [EsaSim](https://esacode.com/) blueprint block: it runs on a worker, in Pytho
 | `seed` First seed (0 = random) | number | `1` |  |
 | `speed` Speaking speed | number | `1` | Kokoro and MMS-TTS (Bark ignores it; use the filter block's speed) |
 | `device` Run on | select | `"Auto (GPU if present)"` |  |
+| `quant` Quantization | select | `"Original (the model's own precision)"` | Original keeps the model as published (recommended: these models are small). 8-bit about halves the memory of Bark's three stages (a quarter on a CPU, where they compute in 32 bits); Kokoro and MMS-TTS are mostly convolutions and barely change. Quantized takes are cached apart from the original ones |
 | `use_cache` Reuse takes already made with the same settings | bool | `true` |  |
 | `token` Hugging Face token | secret | (secret) | Not needed for these models; used if set (rate limits). |
 

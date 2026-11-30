@@ -3,11 +3,11 @@
     "version": "1",
     "name": "Text to speech",
     "category": "AI",
-    "icon": "speech",
+    "icon": "code",
     "side": "backend",
     "customizable": true,
     "summary": "Speak a text with open Hugging Face TTS models (Kokoro, Bark, MMS) on an NVIDIA GPU or the CPU: one WAV + MP3 per voice and seed.",
-    "help": "Write the text to speak, pick a model and one or more voices (comma-separated). Each voice × take makes a WAV (with an MP3 copy). Kokoro 82M: best quality, fast on a CPU; voices like am_michael, am_adam, bm_george (male) or af_heart, af_bella, bf_emma (female), if_sara / im_nicola (Italian). Bark: expressive, can laugh [laughs] or hesitate (…), better on a GPU; voices v2/en_speaker_0 … v2/en_speaker_9, v2/it_speaker_0 …. MMS-TTS: light, 1,100+ languages; the voice is the ISO 639-3 language code (eng, ita, fra, deu, spa). Takes already made with the same settings are reused from the machine's cache, so changing only the filters is quick.",
+    "help": "Write the text to speak, pick a model and one or more voices (comma-separated). Each voice × take makes a WAV (with an MP3 copy). Kokoro 82M: best quality, fast on a CPU; voices like am_michael, am_adam, bm_george (male) or af_heart, af_bella, bf_emma (female), if_sara / im_nicola (Italian). Bark: expressive, can laugh [laughs] or hesitate (…), better on a GPU; voices v2/en_speaker_0 … v2/en_speaker_9, v2/it_speaker_0 …. MMS-TTS: light, 1,100+ languages; the voice is the ISO 639-3 language code (eng, ita, fra, deu, spa). Takes already made with the same settings are reused from the machine's cache, so changing only the filters is quick. Quantization: Original by default; 8-bit (dynamic or weights only) mostly helps Bark, the largest.",
     "inputs": [],
     "outputs": [
         {
@@ -107,6 +107,18 @@
             ]
         },
         {
+            "key": "quant",
+            "label": "Quantization",
+            "type": "select",
+            "default": "Original (the model's own precision)",
+            "options": [
+                "Original (the model's own precision)",
+                "8-bit dynamic (weights and activations)",
+                "8-bit weights"
+            ],
+            "help": "Original keeps the model as published (recommended: these models are small). 8-bit about halves the memory of Bark's three stages (a quarter on a CPU, where they compute in 32 bits); Kokoro and MMS-TTS are mostly convolutions and barely change. Quantized takes are cached apart from the original ones"
+        },
+        {
             "key": "use_cache",
             "label": "Reuse takes already made with the same settings",
             "type": "bool",
@@ -154,6 +166,6 @@
         "psutil"
     ],
     "esasim": {
-        "version": 2
+        "version": 4
     }
 }
