@@ -1,5 +1,5 @@
 // ── EsaSim block ──────────────────────────────────────────────────────
-// Speech Studio (ws-text-to-speech-studio) · version 7 · view, JavaScript: function render(ctx)
+// Speech Studio (ws-text-to-speech-studio) · version 8 · view, JavaScript: function render(ctx)
 // Three steps to a spoken take: what to say, the voices, the effects; a gear for the model and GPU/CPU; Speak starts a run and follows it with wavy rings
 // Workspace: Gianluca De Novi's workspace · Author: Gianluca De Novi
 // Saved: 2026-11-30
@@ -191,7 +191,7 @@ function render(ctx) {
     + '.sp.dk .sp-v,.sp.dk .sp-p,.sp.dk .sp-m,.sp.dk .sp-tg label,.sp.dk input[type=number],.sp.dk select{background:var(--panel-2,#252632);border-color:var(--line,#2e2f3a);color:var(--ink,#e7e5ef)}'
     + '.sp.dk .sp-v small,.sp.dk .sp-p small,.sp.dk .sp-m span{color:var(--ink-3,#8d8a9e)}'
     + '.sp.dk .sp-v.on,.sp.dk .sp-p.on,.sp.dk .sp-m.on{background:rgba(91,92,240,.22);border-color:#7d7ef5}'
-    + '.sp.dk .sp-seg{background:var(--panel-2,#252632)}.sp.dk .sp-seg button{color:var(--ink-2,#b9b6c8)}.sp.dk .sp-seg button.on{background:var(--panel,#1d1e26);color:var(--ink,#e7e5ef)}'
+    + '.sp.dk .sp-seg{background:var(--panel-2,#252632)}.sp.dk .sp-seg button{color:var(--ink-2,#b9b6c8)}.sp.dk .sp-seg button.on{background:linear-gradient(135deg,#5b5cf0,#ff7ab8);color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.4)}'
     + '.sp.dk .sp-tag{background:rgba(140,110,240,.22);color:#d6c9ff}.sp.dk .sp-pick,.sp.dk .sp-ev,.sp.dk .sp-s>div{color:var(--ink-2,#b9b6c8)}.sp.dk .sp-s b,.sp.dk details summary{color:var(--ink,#e7e5ef)}'
     + '.sp.dk .sp-dh{border-bottom-color:var(--line,#2e2f3a)}.sp.dk .sp-msg{background:var(--panel,#1d1e26);color:#ff9fb0}.sp.dk .sp-prog{background:rgba(255,255,255,.12)}'
     + '.sp.dk [data-o="pct"]{color:var(--ink,#e7e5ef)!important}'

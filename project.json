@@ -14,14 +14,14 @@
         {
             "name": "1 · Speak and filter",
             "file": "blueprints/1-speak-and-filter.json",
-            "published_version": 10,
+            "published_version": 11,
             "nodes": 4
         }
     ],
     "blocks": [
         {
             "id": "ws-text-to-speech-studio",
-            "version": 7,
+            "version": 8,
             "name": "Speech Studio"
         },
         {

@@ -159,11 +159,11 @@ An [EsaSim](https://esacode.com/) project of the workspace Gianluca De Novi's wo
 
 ### Blueprints in this repository
 
-- [1 · Speak and filter](blueprints/1-speak-and-filter.json) · 4 blocks · version 10
+- [1 · Speak and filter](blueprints/1-speak-and-filter.json) · 4 blocks · version 11
 
 ### Workspace blocks it uses
 
-- [Speech Studio](blocks/ws-text-to-speech-studio) · version 7
+- [Speech Studio](blocks/ws-text-to-speech-studio) · version 8
 - [Speech takes · listen, compare, download](blocks/ws-speech-takes-listen-compare-download) · version 2
 - [Text to speech](blocks/ws-text-to-speech) · version 2
 - [Voice filters](blocks/ws-voice-filters) · version 4
