@@ -1,5 +1,5 @@
 // ── EsaSim block ──────────────────────────────────────────────────────
-// Speech Studio (ws-text-to-speech-studio) · version 4 · view, JavaScript: function render(ctx)
+// Speech Studio (ws-text-to-speech-studio) · version 5 · view, JavaScript: function render(ctx)
 // Three steps to a spoken take: what to say, the voices, the effects; a gear for the model and GPU/CPU; Speak starts a run and follows it with wavy rings
 // Workspace: Gianluca De Novi's workspace · Author: Gianluca De Novi
 // Saved: 2026-11-30
@@ -19,6 +19,9 @@
 function render(ctx) {
   var TTS = ctx.params.tts_node || 'tts', FX = ctx.params.fx_node || 'fx';
   var U = function (n) { return String.fromCharCode(n); }, DOT = U(183), ELL = U(8230);
+  // one Studio at a time: when EsaSim rebuilds the view (a run starts), the previous copy is removed with its timers
+  try { if (window.__speechStudio) window.__speechStudio.dispose(); } catch (e) {}
+  var timers = [], alive = true;
 
   // ---------- catalogues
   function nums(prefix, label) { var a = []; for (var i = 0; i < 10; i++) a.push([prefix + i, label + ' ' + i]); return a; }
@@ -229,8 +232,8 @@ function render(ctx) {
     + '<div class="sp-bottom" style="flex:1;justify-content:flex-end"><div data-o="eq" style="flex:1;min-height:120px"></div>'
     + '<div class="sp-glass sp-card"><div style="display:flex;align-items:center;gap:10px"><div class="sp-pulse" data-o="pulse"></div><div class="sp-prog"><div data-o="bar"></div></div>'
     + '<b data-o="pct" style="font-variant-numeric:tabular-nums;color:#2a1b5c">0%</b></div><div class="sp-pick" data-o="rsum"></div><div class="sp-ev" data-o="events"></div></div>'
-    + '<div class="sp-nav" data-o="after"><button class="sp-back" data-o="newtext">' + BACK + 'New text</button><button class="sp-back" data-o="refx" title="The same speech, other effects: the takes come from the worker cache">Try other effects</button>'
-    + '<button class="sp-next" data-o="again">' + MIC + 'Speak again</button></div>'
+    + '<div class="sp-nav" data-o="after"><button class="sp-back" data-o="revoice" title="The same text with other voices">Other voices</button><button class="sp-back" data-o="refx" title="The same speech, other effects: the takes come from the worker cache">Try other effects</button>'
+    + '<button class="sp-next" data-o="newtext" title="Clear the text and type a new one; voices and effects stay">Say something else' + ARROW + '</button></div>'
     + '<span class="sp-hint-w">Listen, compare and download the takes in <b>2 &middot; Listen and download</b>.</span></div></section>'
     // settings drawer
     + '<div class="sp-veil" data-o="veil"></div><aside class="sp-drawer" data-o="drawer"><div class="sp-dh">' + GEAR + 'Settings</div><div class="sp-db">'
@@ -433,7 +436,7 @@ function render(ctx) {
     ctx.run({ params: params() }).then(function () { busy = false; refresh(); }, function (e) { busy = false; say(e && e.message ? e.message : 'Could not start the run.'); show(3); });
   }
   o('go3').onclick = start;
-  o('again').onclick = start;
+  o('revoice').onclick = function () { show(2); };
   o('newtext').onclick = function () { st.text = ''; tx.value = ''; grow(); syncText(); persist(); show(1); };
   o('refx').onclick = function () { show(3); };
   o('badge').onclick = function () { show('run'); };
@@ -456,7 +459,7 @@ function render(ctx) {
     var pct = done ? 100 : last ? (last.block === 'fx' ? 90 + 0.1 * (+last.percent || 0) : 0.9 * (+last.percent || 0)) : 0;
     o('badge').style.display = active && page !== 'run' ? '' : 'none';
     o('badge').textContent = active && ctx.run && ctx.run.id ? 'Run #' + ctx.run.id + ' ' + DOT + ' ' + Math.round(pct) + '%' : 'speaking';
-    o('go3').disabled = active; o('again').disabled = active;
+    o('go3').disabled = active;
     o('after').style.display = active ? 'none' : '';
     o('pulse').style.display = active ? '' : 'none';
     o('rkick').textContent = ctx.run && ctx.run.id ? 'Run #' + ctx.run.id + (ctx.run.status ? ' ' + DOT + ' ' + ctx.run.status : '') : 'Starting';
@@ -478,7 +481,7 @@ function render(ctx) {
   ctx.on('update', function () { theme(); refresh(); });
   ctx.on('run', function () { if (ctx.run && ctx.run.active && page !== 'run') show('run'); else refresh(); });
   try { ctx.on('theme', theme); } catch (e) {}
-  setInterval(theme, 1500);
+  timers.push(setInterval(theme, 1500));
 
   // ---------- wavy rings around the logo: fast while speaking, with the voice while a take plays
   var lg = o('logo'), cv = document.createElement('canvas'); cv.className = 'sp-ring'; root.insertBefore(cv, lg.nextSibling);
@@ -509,7 +512,7 @@ function render(ctx) {
     }
   }
   function frame(now) {
-    raf = 0; if (!cv.isConnected) return;
+    raf = 0; if (!alive || !cv.isConnected) return;
     var dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
     var gen = active && page === 'run', mus = !gen && now - lvl.at < 400;
     for (var k = 0; k < 3; k++) { var tg = mus ? (+lvl.b[k] || 0) : 0; sm[k] += (tg - sm[k]) * (tg > sm[k] ? 0.55 : 0.15); }
@@ -520,8 +523,12 @@ function render(ctx) {
     if (energy > 0.01) { if (now - lastF > 30) { lastF = now; drawRing(mus); } } else { energy = 0; g2.clearRect(0, 0, cv.width, cv.height); }
     if (gen || mus || energy > 0) raf = requestAnimationFrame(frame);
   }
-  function kick() { if (!raf) { lastT = performance.now(); raf = requestAnimationFrame(frame); } }
-  setInterval(kick, 400);
+  function kick() { if (alive && !raf) { lastT = performance.now(); raf = requestAnimationFrame(frame); } }
+  timers.push(setInterval(kick, 400));
+  window.__speechStudio = { dispose: function () {
+    alive = false; timers.forEach(clearInterval); if (raf) cancelAnimationFrame(raf); raf = 0;
+    try { if (root && root.parentNode) root.parentNode.removeChild(root); } catch (e) {}
+  } };
 
   try {
     var lgA = ctx.assets && ctx.assets.find(['textures/esacode-logo.png', 'esacode-logo.png']);
